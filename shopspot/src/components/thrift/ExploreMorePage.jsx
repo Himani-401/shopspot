@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './ExploreMorePage.css'; 
 import { useNavigate } from 'react-router-dom';
-import { useCart } from './CartContext'; // Import the CartContext
+import { apiUrl, getAuthHeaders, productImageUrl } from '../../config/api';
 
 const ExploreMorePage = () => {
   const [tshirts, setTshirts] = useState([]);
@@ -13,7 +13,6 @@ const ExploreMorePage = () => {
   const [isModalOpen, setIsModalOpen] = useState(false); // Flash card modal state
   const [addedQuantity, setAddedQuantity] = useState(0); // Track added quantity
 
-  const { addToCart } = useCart(); // Use the context's addToCart function
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -21,7 +20,7 @@ const ExploreMorePage = () => {
     const fetchItems = async () => {
       try {
         // Fetch T-shirts
-        const tshirtResponse = await fetch('http://localhost:5001/api/tshirts');
+        const tshirtResponse = await fetch(apiUrl('/api/tshirts'));
         if (!tshirtResponse.ok) {
           throw new Error('Network response was not ok for T-shirts');
         }
@@ -29,7 +28,7 @@ const ExploreMorePage = () => {
         setTshirts(tshirtData);
 
         // Fetch Tops
-        const topsResponse = await fetch('http://localhost:5001/api/tops');
+        const topsResponse = await fetch(apiUrl('/api/tops'));
         if (!topsResponse.ok) {
           throw new Error('Network response was not ok for Tops');
         }
@@ -37,7 +36,7 @@ const ExploreMorePage = () => {
         setTops(topsData);
 
         // Fetch Trousers
-        const trousersResponse = await fetch('http://localhost:5001/api/trousers');
+        const trousersResponse = await fetch(apiUrl('/api/trousers'));
         if (!trousersResponse.ok) {
           throw new Error('Network response was not ok for Trousers');
         }
@@ -55,10 +54,20 @@ const ExploreMorePage = () => {
   }, []);
 
   // Handle Add to Cart for T-shirts, Tops, and Trousers
-  const handleAddToCart = (item) => {
-    addToCart(item); // Add to cart via context
-    setAddedQuantity((prevQuantity) => prevQuantity + 1); // Increment the quantity
-    setIsModalOpen(true); // Show the flash card/modal
+  const handleAddToCart = async (item) => {
+    try {
+      const response = await fetch(apiUrl('/api/cart/add'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ productId: item._id, quantity: 1 }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || 'Unable to add product to cart');
+      setAddedQuantity((previousQuantity) => previousQuantity + 1);
+      setIsModalOpen(true);
+    } catch (error) {
+      setError(error.message);
+    }
   };
 
   // Handle View Cart
@@ -81,9 +90,9 @@ const ExploreMorePage = () => {
 
       <div className="tshirt-container">
         {tshirts.map(tshirt => (
-          <div key={tshirt.id} className="tshirt-item">
-            <img src={tshirt.src} alt={`T-shirt ${tshirt.id}`} />
-            <p>Price: ₹{(tshirt.price * 83).toFixed(2)}</p>
+          <div key={tshirt._id} className="tshirt-item">
+            <img src={productImageUrl(tshirt.imageUrl || tshirt.src)} alt={tshirt.name || 'T-shirt'} />
+            <p>Price: ₹{Number(tshirt.price).toFixed(2)}</p>
             <button onClick={() => handleAddToCart(tshirt)}>Add to Cart</button>
           </div>
         ))}
@@ -98,9 +107,9 @@ const ExploreMorePage = () => {
 
       <div className="tshirt-container">
         {tops.map(top => (
-          <div key={top.id} className="tshirt-item">
-            <img src={top.src} alt={`Top ${top.id}`} />
-            <p>Price: ₹{(top.price * 83).toFixed(2)}</p>
+          <div key={top._id} className="tshirt-item">
+            <img src={productImageUrl(top.imageUrl || top.src)} alt={top.name || 'Top'} />
+            <p>Price: ₹{Number(top.price).toFixed(2)}</p>
             <button onClick={() => handleAddToCart(top)}>Add to Cart</button>
           </div>
         ))}
@@ -115,9 +124,9 @@ const ExploreMorePage = () => {
 
       <div className="tshirt-container">
         {trousers.map(trouser => (
-          <div key={trouser.id} className="tshirt-item">
-            <img src={trouser.src} alt={`Trouser ${trouser.id}`} />
-            <p>Price: ₹{(trouser.price * 83).toFixed(2)}</p>
+          <div key={trouser._id} className="tshirt-item">
+            <img src={productImageUrl(trouser.imageUrl || trouser.src)} alt={trouser.name || 'Trousers'} />
+            <p>Price: ₹{Number(trouser.price).toFixed(2)}</p>
             <button onClick={() => handleAddToCart(trouser)}>Add to Cart</button>
           </div>
         ))}

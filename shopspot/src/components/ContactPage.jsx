@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import './ContactPage.css';
+import { apiUrl } from '../config/api';
 
 const ContactPage = () => {
   const [formData, setFormData] = useState({
@@ -20,11 +21,12 @@ const ContactPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setStatus('');
 
     try {
       
-      const response = await axios.post('http://localhost:5000/api/contact', formData); 
-      setStatus('Message sent successfully!');
+      await axios.post(apiUrl('/api/contact'), formData);
+      setStatus('Thanks for reaching out. Your message has been received.');
       setFormData({
         name: '',
         email: '',
@@ -32,7 +34,7 @@ const ContactPage = () => {
         message: '',
       });
     } catch (error) {
-      setStatus('Failed to send the message. Please try again later.');
+      setStatus(error.response?.data?.message || 'Failed to send the message. Please try again later.');
     } finally {
       setLoading(false);
     }

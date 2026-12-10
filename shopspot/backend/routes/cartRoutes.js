@@ -1,120 +1,76 @@
+// routes/cartRoutes.js
 const express = require('express');
-const Cart = require('../models/Cart');
+const router = express.Router();
+const { updateCartItem } = require("../controllers/cartController");
+const Cart = require('../models/Cart');  
+const mongoose = require('mongoose');
 const Product = require('../models/Product');
+const authenticate = require('../middleware/auth');
 
-module.exports = (app) => {
-  /**
-   * Add a product to the cart
-   */
-  app.post('/api/cart', async (req, res) => {
-    const { sessionId, productId, quantity } = req.body;
+router.use(authenticate());
 
-    // Validate input
-    if (!sessionId || !productId || !quantity || quantity <= 0) {
-      return res.status(400).json({ success: false, message: 'Invalid or missing required fields' });
+router.post("/add", async (req, res) => {
+  const userId = String(req.user.userId);
+  const { productId, quantity } = req.body;
+
+  if (!productId) {
+    return res.status(400).json({ message: "productId is required" });
+  }
+
+  if (!mongoose.Types.ObjectId.isValid(productId)) {
+    return res.status(400).json({ message: "Invalid productId" });
+  }
+
+  if (!Number.isInteger(Number(quantity)) || Number(quantity) < 1) {
+    return res.status(400).json({ message: "Quantity must be a positive integer" });
+  }
+
+  try {
+    const productExists = await Product.exists({ _id: productId });
+    if (!productExists) {
+      return res.status(404).json({ message: "Product not found" });
     }
 
-    try {
-      // Find or create cart for the session
-      let cart = await Cart.findOneAndUpdate(
-        { sessionId },
-        { $setOnInsert: { sessionId } },
-        { new: true, upsert: true } // Create a new cart if one doesn't exist
-      );
+    let cart = await Cart.findOne({ userId });
 
-      // Check if the product is already in the cart
-      const productIndex = cart.products.findIndex((p) => p.productId.toString() === productId);
-
-      if (productIndex > -1) {
-        // If product exists, update its quantity
-        cart.products[productIndex].quantity += quantity;
-      } else {
-        // Otherwise, add a new product
-        cart.products.push({ productId, quantity });
-      }
-
-      await cart.save();
-      res.json({ success: true, data: cart, message: 'Product added to cart successfully' });
-    } catch (err) {
-      console.error('Error adding product to cart:', err);
-      res.status(500).json({ success: false, message: 'Error adding product to cart', error: err.message });
+    if (!cart) {
+      cart = new Cart({ userId, items: [] });
     }
-  });
 
-  /**
-   * Fetch a user's cart
-   */
-  // Example backend route for getting the cart based on sessionId
-app.get('/api/cart/:sessionId', (req, res) => {
-  const { sessionId } = req.params;
-  // Logic to fetch the cart for this sessionId from the database or session storage
-  // For example:
-  const cart = getCartBySessionId(sessionId);
-  if (cart) {
-    res.json({ cart });
-  } else {
-    res.status(404).json({ message: 'Cart not found for this session' });
+    const productIndex = cart.items.findIndex(
+      (item) => item.productId.toString() === productId
+    );
+
+    if (productIndex > -1) {
+      cart.items[productIndex].quantity += Number(quantity);
+    } else {
+      cart.items.push({ productId, quantity: Number(quantity) });
+    }
+
+    await cart.save();
+    res.status(200).json({ success: true, message: "Product added to cart" });
+  } catch (error) {
+    console.error("Error adding product to cart:", error);
+    res.status(500).json({ success: false, message: "Failed to add product to cart" });
+  }
+});
+
+router.get("/", async (req, res) => {
+  try {
+    const userId = String(req.user.userId);
+    const cart = await Cart.findOne({ userId }).populate("items.productId", "name price description imageUrl");
+    if (!cart) {
+      return res.status(200).json({ items: [] });
+    }
+    res.status(200).json(cart);
+  } catch (error) {
+    console.error("Error fetching cart:", error);
+    res.status(500).json({ message: "Error fetching cart" });
   }
 });
 
 
-  /**
-   * Remove a product from the cart
-   */
-  app.delete('/api/cart/:sessionId/:productId', async (req, res) => {
-    const { sessionId, productId } = req.params;
 
-    try {
-      // Remove product directly using $pull
-      const cart = await Cart.findOneAndUpdate(
-        { sessionId },
-        { $pull: { products: { productId } } },
-        { new: true }
-      );
+router.post("/update", updateCartItem);
 
-      if (!cart) {
-        return res.status(404).json({ success: false, message: 'Cart not found' });
-      }
-
-      res.json({ success: true, data: cart, message: 'Product removed from cart successfully' });
-    } catch (err) {
-      console.error('Error removing product from cart:', err);
-      res.status(500).json({ success: false, message: 'Error removing product from cart', error: err.message });
-    }
-  });
-
-  /**
-   * Update product quantity in the cart
-   */
-  app.put('/api/cart', async (req, res) => {
-    const { sessionId, productId, quantity } = req.body;
-
-    // Validate input
-    if (!sessionId || !productId || !quantity || quantity <= 0) {
-      return res.status(400).json({ success: false, message: 'Invalid or missing required fields' });
-    }
-
-    try {
-      const cart = await Cart.findOne({ sessionId });
-
-      if (!cart) {
-        return res.status(404).json({ success: false, message: 'Cart not found' });
-      }
-
-      const productIndex = cart.products.findIndex((p) => p.productId.toString() === productId);
-
-      if (productIndex > -1) {
-        // Update the quantity of the product
-        cart.products[productIndex].quantity = quantity;
-      } else {
-        return res.status(404).json({ success: false, message: 'Product not found in cart' });
-      }
-
-      await cart.save();
-      res.json({ success: true, data: cart, message: 'Product quantity updated successfully' });
-    } catch (err) {
-      console.error('Error updating product quantity in cart:', err);
-      res.status(500).json({ success: false, message: 'Error updating product quantity', error: err.message });
-    }
-  });
-};
+module.exports = router;

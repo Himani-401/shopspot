@@ -19,10 +19,7 @@ const ContentSection = () => {
           <p style={{fontSize:"25px"}}>
            Welcome to our thriving online marketplace
           </p>
-          <div className="search-bar">
-            <input type="text" placeholder="Search..." />
-            <button type="button">Search</button>
-          </div>
+          
         </div>
         <div className="side-image right">
           <img src="https://i.pinimg.com/564x/3a/62/80/3a6280bb4c8d8ea093d6606041b3f6ae.jpg" alt="Right Side" />

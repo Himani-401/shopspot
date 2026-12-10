@@ -6,11 +6,15 @@ function Navbar() {
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    localStorage.removeItem('token'); 
-    navigate('/login');
+    localStorage.removeItem('token'); // Clear the token from localStorage
+    localStorage.removeItem('role');  // Optionally, clear the role
+    localStorage.removeItem('userId');
+    window.dispatchEvent(new Event('shopspot-auth-change'));
+    navigate('/login'); // Redirect to the login page
   };
 
-  const isAuthenticated = localStorage.getItem('token'); 
+  const isAuthenticated = localStorage.getItem('token');
+  const userRole = localStorage.getItem('role'); // Get user role (admin/shopper)
 
   return (
     <div className='nav'>
@@ -22,17 +26,23 @@ function Navbar() {
         />
       </div>
       <div className='nav-center'>
-        <Link className='nav-items' to='/'>Home</Link>
+        <Link className='nav-items' to='/'>Home</Link> {/* Updated from /home */}
         <Link className='nav-items' to='/shop'>Shop</Link>
         <Link className='nav-items' to='/thrift'>Thrift</Link>
         <Link className='nav-items' to='/about'>About</Link>
         <Link className='nav-items' to='/contact'>Contact</Link>
         <Link className='nav-items' to='/review'>Reviews</Link>
-
       </div>
       <div className='nav-right'>
         {isAuthenticated ? (
           <>
+            {/* Conditionally render based on user role */}
+            {userRole === 'seller' && ( // Changed from 'seller' to 'admin'
+              <Link className='nav-items' to='/seller'>seller Dashboard</Link>
+            )}
+            {userRole === 'shopper' && ( // Shopper should be directed to homepage
+              <Link className='nav-items' to='/'>Home</Link> // You can direct them to the regular homepage
+            )}
             <Link className='nav-items' to='/profile'>Profile</Link>
             <button className='nav-items' onClick={handleLogout}>Logout</button>
           </>
@@ -42,7 +52,7 @@ function Navbar() {
             <Link className='nav-items' to='/signup'>Register</Link>
           </>
         )}
-        <Link className='nav-items' to='/cart_main'>Cart</Link>
+        <Link className='nav-items' to='/cart'>Cart</Link>
       </div>
     </div>
   );

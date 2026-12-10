@@ -1,14 +1,9 @@
 
-import React, { useState, useEffect,useContext } from 'react';
+import React, { useState, useEffect } from 'react';
 import './ThriftStorePage.css'; 
 import { useNavigate } from 'react-router-dom';
-import { useCart } from './CartContext';  
 import { Link } from 'react-router-dom';
-
-
-
-
-  
+import { apiUrl, getAuthHeaders, productImageUrl } from '../../config/api';
 
   const ThriftStorePage = () => {
     
@@ -22,12 +17,9 @@ import { Link } from 'react-router-dom';
  
   const [loading, setLoading] = useState(true); // State for loading status
   const [error, setError] = useState(null); // State for error handling
-  const [localcart, setCart] = useState([]); 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [addedQuantity, setAddedQuantity] = useState(0); // State for added quantity
   const navigate = useNavigate(); 
-  const { addToCart } = useCart();
-
 
   
   const images = [
@@ -41,9 +33,9 @@ useEffect(() => {
   const fetchItems = async () => {
     try {
       const [tshirtResponse, partyTopResponse, trousersResponse] = await Promise.all([
-        fetch('http://localhost:5001/api/tshirts'),
-        fetch('http://localhost:5001/api/tops'), 
-        fetch('http://localhost:5001/api/trousers') // Fetch trousers data
+        fetch(apiUrl('/api/tshirts')),
+        fetch(apiUrl('/api/tops')),
+        fetch(apiUrl('/api/trousers'))
       ]);
 
       if (!tshirtResponse.ok || !partyTopResponse.ok || !trousersResponse.ok) {
@@ -52,7 +44,7 @@ useEffect(() => {
 
       const tshirtData = await tshirtResponse.json();
       const partyTopData = await partyTopResponse.json();
-      const trousersData = await trousersResponse.json(); // Fetch trousers data
+      const trousersData = await trousersResponse.json();
 
       setTshirts(tshirtData);
       setPartyTops(partyTopData);
@@ -77,10 +69,20 @@ return () => clearInterval(interval); // Cleanup on unmount
   }, []);
 
 
-const handleAddToCart = (tshirt) => {
-  addToCart(tshirt); // Add the tshirt to the cart using the context function
-  setAddedQuantity((prevQuantity) => prevQuantity + 1); // Update the added quantity
-  setIsModalOpen(true); // Show the modal when an item is added
+const handleAddToCart = async (item) => {
+  try {
+    const response = await fetch(apiUrl('/api/cart/add'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+      body: JSON.stringify({ productId: item._id, quantity: 1 }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Unable to add product to cart');
+    setAddedQuantity((previousQuantity) => previousQuantity + 1);
+    setIsModalOpen(true);
+  } catch (error) {
+    setError(error.message);
+  }
 };
 const handleViewCart = () => {
   navigate('/cart');
@@ -276,9 +278,9 @@ const thriftCrazeImages = [
 
     <div className="tshirt-container">
     {displayedTshirts.map(tshirt => (
-            <div key={tshirt.id} className="tshirt-item">
-              <img src={tshirt.src} alt={`T-shirt ${tshirt.id}`} />
-              <p>Price: ₹{(tshirt.price * 83).toFixed(2)}</p>
+            <div key={tshirt._id} className="tshirt-item">
+              <img src={productImageUrl(tshirt.imageUrl || tshirt.src)} alt={tshirt.name || 'T-shirt'} />
+              <p>Price: ₹{Number(tshirt.price).toFixed(2)}</p>
               <button onClick={() => handleAddToCart(tshirt)}>Add to Cart</button>
             </div>
           ))}
@@ -296,9 +298,9 @@ const thriftCrazeImages = [
 
         <div className="party-tops-container">
           {displayedPartyTops.map((top) => (
-            <div key={top.id} className="tshirt-item">
-              <img src={top.src} alt={`Top ${top.id}`} />
-              <p>Price: ₹{(top.price * 83).toFixed(2)}</p>
+            <div key={top._id} className="tshirt-item">
+              <img src={productImageUrl(top.imageUrl || top.src)} alt={top.name || 'Top'} />
+              <p>Price: ₹{Number(top.price).toFixed(2)}</p>
               <button onClick={() => handleAddToCart(top)}>Add to Cart</button>
             </div>
           ))}
@@ -316,9 +318,9 @@ const thriftCrazeImages = [
         {!loading && trousers.length === 0 && <p>No trousers available.</p>}
         <div className="trousers-container">
           {displayedTrousers.map((trouser) => (
-            <div key={trouser.id} className="tshirt-item">
-              <img src={trouser.src} alt={`Trouser ${trouser.id}`} />
-              <p>Price: ₹{(trouser.price * 83).toFixed(2)}</p>
+            <div key={trouser._id} className="tshirt-item">
+              <img src={productImageUrl(trouser.imageUrl || trouser.src)} alt={trouser.name || 'Trousers'} />
+              <p>Price: ₹{Number(trouser.price).toFixed(2)}</p>
               <button onClick={() => handleAddToCart(trouser)}>Add to Cart</button>
             </div>
           ))}

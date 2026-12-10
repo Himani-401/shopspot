@@ -1,6 +1,6 @@
 const express = require('express');
 const BlogPost = require('../models/BlogPost');
-const authMiddleware = require('../middleware/auth');
+const authenticate = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -26,10 +26,10 @@ router.get('/:id', async (req, res) => {
 });
 
 // Create a new blog post
-router.post('/', authMiddleware, async (req, res) => {
+router.post('/', authenticate(), async (req, res) => {
   const { title, content } = req.body;
   try {
-    const newPost = new BlogPost({ title, content, author: req.user });
+    const newPost = new BlogPost({ title, content, author: req.user.userId });
     await newPost.save();
     res.status(201).json(newPost);
   } catch (error) {
@@ -38,12 +38,12 @@ router.post('/', authMiddleware, async (req, res) => {
 });
 
 // Update an existing blog post
-router.put('/:id', authMiddleware, async (req, res) => {
+router.put('/:id', authenticate(), async (req, res) => {
   const { title, content } = req.body;
 
   try {
     const post = await BlogPost.findOneAndUpdate(
-      { _id: req.params.id, author: req.user }, // Use req.user to check if the author matches
+      { _id: req.params.id, author: req.user.userId },
       { title, content },
       { new: true }
     );
@@ -56,9 +56,9 @@ router.put('/:id', authMiddleware, async (req, res) => {
 });
 
 // Delete a blog post
-router.delete('/:id', authMiddleware, async (req, res) => {
+router.delete('/:id', authenticate(), async (req, res) => {
   try {
-    const post = await BlogPost.findOneAndDelete({ _id: req.params.id, author: req.user }); // Use req.user for authorization
+    const post = await BlogPost.findOneAndDelete({ _id: req.params.id, author: req.user.userId });
     if (!post) return res.status(404).json({ message: 'Post not found or unauthorized' });
     res.json({ message: 'Post deleted' });
   } catch (error) {
